@@ -12,15 +12,15 @@ Slalom Tools is a Python (FastAPI) + React web app for managing **Inline Freesty
 
 ## Frontend pages
 
-Routing lives in [`frontend/src/App.js`](frontend/src/App.js). All pages call the backend at `http://localhost:8000`.
+Routing lives in [`frontend/src/App.jsx`](frontend/src/App.jsx). All pages call the backend at `http://localhost:8000`.
 
-- **`/operator` — [`OperatorPage.js`](frontend/src/OperatorPage.js)**
+- **`/operator` — [`OperatorPage.jsx`](frontend/src/OperatorPage.jsx)**
   Event operator console. Microsoft auth, load Excel from a OneDrive share URL, configure auto-refresh interval, side-by-side view of live judges' data vs the snapshot currently published to the public display, switch the public display between results and a custom message, mark a category complete (which surfaces medal badges), and publish the latest snapshot.
-- **`/public` — [`PublicPage.js`](frontend/src/PublicPage.js)**
+- **`/public` — [`PublicPage.jsx`](frontend/src/PublicPage.jsx)**
   Read-only TV / projector view driven by WebSocket updates. Shows the top N rows (configurable via `style.publicDisplayLimit`) with medal styling for ranks 1–3, country flags, a last-skater highlight, an optional background image with on-screen scale controls, and a full-screen message mode.
-- **`/reg` — [`RegistrationPage.js`](frontend/src/RegistrationPage.js)**
+- **`/reg` — [`RegistrationPage.jsx`](frontend/src/RegistrationPage.jsx)**
   Registration and starting-list builder. Google auth, load a Google Sheet by URL (URL is remembered in `localStorage`), filter by discipline / gender / age, choose a display preset (Classic, Battle, Names only, Complete profile, New skaters, Skaters with WS ID), enrich each row with the skater's current world rank, verify each skater against the local skater database (ID + DOB), then copy the resulting table as TSV to the clipboard for pasting into Excel or Google Sheets.
-- **`/rankings` — [`RankingsPage.js`](frontend/src/RankingsPage.js)**
+- **`/rankings` — [`RankingsPage.jsx`](frontend/src/RankingsPage.jsx)**
   Rankings and skater-database maintenance. Compares the locally cached rankings against the latest available on the World Skate site, runs an update with a progress bar, lets you browse each discipline in a searchable modal, and downloads all rankings as a single zip. The same page manages the skater database (status, update with progress, download as JSON or CSV).
 
 ## Backend feature areas
@@ -43,11 +43,13 @@ Backend (from the `backend` folder, with the virtual environment activated — s
 uvicorn --timeout-keep-alive 1 --timeout-graceful-shutdown 1 main:app
 ```
 
-Frontend (from the `frontend` folder):
+Frontend (from the `frontend` folder) — a [Vite](https://vite.dev) dev server on http://localhost:3000 with hot reload:
 
 ```
-npm run start-no-prompt
+npm run dev
 ```
+
+`npm run build` writes a production build to `frontend/build/` (assets under `build/static/`); `npm run preview` serves that build locally for a quick check.
 
 The frontend expects the backend at `http://localhost:8000` (HTTP + WebSocket).
 
@@ -73,7 +75,7 @@ After pulling changes that modify `requirements.txt`, re-run `pip install -r req
 ### Prerequisites
 
 - Python dependencies: see [Backend setup](#backend-setup).
-- Node dependencies: `npm install` in `frontend/`.
+- Node dependencies: `npm install` in `frontend/` (Node.js 22 or newer).
 - Google Sheets integration: see [`backend/README_GOOGLE_INTEGRATION.md`](backend/README_GOOGLE_INTEGRATION.md) (Google Cloud project, OAuth desktop client, `google_secrets.json`).
 - OneDrive integration: see [`backend/README_result_sheets.md`](backend/README_result_sheets.md) and [`backend/ONEDRIVE_INTEGRATION_SUMMARY.md`](backend/ONEDRIVE_INTEGRATION_SUMMARY.md) (Microsoft `secrets.json`, device-code auth via the operator page).
 
@@ -85,8 +87,8 @@ After pulling changes that modify `requirements.txt`, re-run `pip install -r req
 - `backend/result_sheets.py` — Batch CLI that joins OneDrive Excel results with registration data into a combined CSV.
 - `backend/registration_data.py` — Helper for looking up registered skaters by ID or name from a local CSV.
 - `backend/config.json` — App configuration (style, default URLs, default nationality).
-- `frontend/src/App.js` — React Router setup.
-- `frontend/src/OperatorPage.js` — operator console (`/operator`).
-- `frontend/src/PublicPage.js` — TV / projector view (`/public`).
-- `frontend/src/RegistrationPage.js` — registration and starting-list builder (`/reg`).
-- `frontend/src/RankingsPage.js` — rankings and skater-database manager (`/rankings`).
+- `frontend/src/App.jsx` — React Router setup.
+- `frontend/src/OperatorPage.jsx` — operator console (`/operator`).
+- `frontend/src/PublicPage.jsx` — TV / projector view (`/public`).
+- `frontend/src/RegistrationPage.jsx` — registration and starting-list builder (`/reg`).
+- `frontend/src/RankingsPage.jsx` — rankings and skater-database manager (`/rankings`).

@@ -446,7 +446,7 @@ const RankingsPage = () => {
       setRankingsError('Failed to load rankings. Please try again.');
       
       // Fallback to mock data in development or if API fails
-      if (process.env.NODE_ENV === 'development') {
+      if (import.meta.env.DEV) {
         console.warn('Using mock data as fallback');
         setDisciplineRankings(MOCK_DISCIPLINE_RANKINGS);
       }
