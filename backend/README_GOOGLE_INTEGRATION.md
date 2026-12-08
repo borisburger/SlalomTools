@@ -29,21 +29,12 @@ This document explains how to set up and use the Google Sheets integration for m
 2. Edit `google_secrets.json` to replace the placeholders with your actual client ID and client secret
 3. **Important**: Make sure the redirect URI in your Google Cloud Console matches exactly: `http://localhost:8000/reg`
 
-### 4. Build the Frontend Application
+### 4. Start the Application
 
-1. After making any changes to the frontend code, you need to build it so that the backend can serve it:
-   - On Linux/Mac: Run the `./build_frontend.sh` script
-   - On Windows: Run the `.\build_frontend.ps1` script in PowerShell
+1. Start the backend and the frontend dev server as described in the main [README](../README.md#running-the-app).
+2. Open the app at `http://localhost:3000/reg`.
 
-2. **Important**: The React build must be located at `frontend/build/` for the backend to correctly serve it.
-
-### 5. Start the Backend Server
-
-1. Once the frontend is built, start the backend server:
-   ```
-   uvicorn backend.main:app --reload
-   ```
-2. The application will be available at `http://localhost:8000`
+After you sign in with Google, Google redirects to the backend at `http://localhost:8000/reg`. The backend completes the sign-in and sends you back to `http://localhost:3000/reg`. If the frontend runs somewhere else, set the `FRONTEND_URL` environment variable for the backend.
 
 ## Usage Instructions
 
@@ -58,13 +49,11 @@ This document explains how to set up and use the Google Sheets integration for m
 
 ### Troubleshooting Authentication Issues
 
-If you see redirect loops or "too many redirects" errors:
+If sign-in does not complete or you see redirect errors:
 
-1. Make sure you've built the frontend with the provided build script
-2. Verify the build files are in the `frontend/build/` directory
-3. Check that the backend is correctly serving these files
-4. Clear your browser cache and cookies for `localhost:8000`
-5. Verify that the redirect URI in your Google Cloud Console exactly matches: `http://localhost:8000/reg`
+1. Make sure both the backend (port 8000) and the frontend dev server (port 3000) are running
+2. Clear your browser cache and cookies for `localhost:8000`
+3. Verify that the redirect URI in your Google Cloud Console exactly matches: `http://localhost:8000/reg`
 
 ### Loading Registration Data
 

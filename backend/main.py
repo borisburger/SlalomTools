@@ -5,10 +5,9 @@ import time
 import asyncio
 import platform
 from datetime import datetime
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, BackgroundTasks, Query, Request, Response
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, BackgroundTasks, Query, Response
 from fastapi.responses import JSONResponse, RedirectResponse, FileResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 import pandas as pd
 from io import BytesIO
 from openpyxl import load_workbook
@@ -242,45 +241,8 @@ async def api_skater_db_data():
             content={"error": f"Failed to read skater database: {str(e)}"}
         )
 
-# Determine frontend directory paths
-FRONTEND_DIR = os.environ.get("FRONTEND_DIR", None)
-
-# If FRONTEND_DIR is not set, try to detect it
-if not FRONTEND_DIR:
-    # Check for common frontend build locations relative to the backend directory
-    potential_dirs = [
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-        os.path.join(os.path.dirname(__file__), "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "frontend", "dist")
-    ]
-    
-    for dir_path in potential_dirs:
-        if os.path.exists(dir_path) and os.path.exists(os.path.join(dir_path, "index.html")):
-            FRONTEND_DIR = dir_path
-            print(f"Detected frontend directory: {FRONTEND_DIR}")
-            break
-
-if FRONTEND_DIR:
-    # Mount the frontend static files directory if it exists
-    print(f"Frontend directory set to: {FRONTEND_DIR}")
-    STATIC_DIR = os.path.join(FRONTEND_DIR, "static")
-    if os.path.exists(STATIC_DIR):
-        print(f"Static files directory found at: {STATIC_DIR}")
-    else:
-        print(f"Static files directory not found at: {STATIC_DIR}")
-else:
-    print("WARNING: Frontend build not found. The React app will not be served.")
-    print("Please run the build_frontend script to create the build files.")
-    print(f"Checked potential directories:")
-    potential_dirs_to_check = [
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-        os.path.join(os.path.dirname(__file__), "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "frontend", "dist")
-    ]
-    for path in potential_dirs_to_check:
-        print(f"  - {path} (exists: {os.path.exists(path)})")
+# Frontend dev server (Vite); the Google OAuth callback redirects the browser here.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
 
 # Application state
 state = {
@@ -1543,64 +1505,22 @@ async def get_skaters(discipline: str = None, sex: str = None):
     
     return {"skaters": clean_skaters, "count": len(clean_skaters)}
 
-# Create an API endpoint to check if frontend is available
-@app.get("/api/check-frontend")
-async def check_frontend():
-    """Check if the frontend build is available."""
-    if FRONTEND_DIR and os.path.exists(os.path.join(FRONTEND_DIR, "index.html")):
-        return {"frontend_available": True, "frontend_dir": FRONTEND_DIR}
-    else:
-        # List potential directories we checked
-        potential_dirs = [
-            os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-            os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-            os.path.join(os.path.dirname(__file__), "frontend", "build"),
-            os.path.join(os.path.dirname(__file__), "frontend", "dist")
-        ]
-        
-        return {
-            "frontend_available": False,
-            "checked_paths": potential_dirs,
-            "error": "Frontend build not found. Please run the build script first."
-        }
-
-# Add a special route for Google Auth callback from OAuth
+# Google redirects here after sign-in (redirect URI http://localhost:8000/reg).
+# Complete the auth server-side, then send the browser to the frontend dev server.
 @app.get("/reg")
-async def handle_reg_route(request: Request, code: str = Query(None), state: str = Query(None)):
-    """Special handler for /reg route with Google Auth callback."""
-    print(f"Handling /reg route with code: {code is not None}, state: {state is not None}")
-    
-    # If we have code and state, this is a Google Auth callback
+async def handle_reg_route(code: str = Query(None), state: str = Query(None)):
+    """Google OAuth callback: completes sign-in and redirects to the frontend."""
     if code and state:
         try:
-            # Process the authentication
             result = complete_auth_flow(code)
             if "error" in result:
                 print(f"Auth error: {result['error']}")
             else:
                 print("Authentication successful!")
-                
-            # Now redirect to the frontend app
-            if FRONTEND_DIR and os.path.exists(os.path.join(FRONTEND_DIR, "index.html")):
-                print(f"Redirecting to frontend app at {FRONTEND_DIR}")
-                # Set a query param to indicate successful auth
-                return RedirectResponse(url="/reg?auth_success=true")
+                return RedirectResponse(url=f"{FRONTEND_URL}/reg?auth_success=true")
         except Exception as e:
             print(f"Error in Google Auth callback: {str(e)}")
-    
-    # For a regular request to /reg, serve the React app
-    if FRONTEND_DIR and os.path.exists(os.path.join(FRONTEND_DIR, "index.html")):
-        print(f"Serving index.html from {FRONTEND_DIR} for /reg route")
-        return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
-    
-    # If frontend not found, return a helpful error
-    return JSONResponse(
-        status_code=404,
-        content={
-            "detail": "Frontend not found",
-            "message": "React app build files not found. Please run the build script."
-        }
-    )
+    return RedirectResponse(url=f"{FRONTEND_URL}/reg")
 
 # Rankings API Endpoints
 @app.get("/rankings/info")
@@ -1900,174 +1820,6 @@ async def get_discipline_rankings(discipline: str):
             status_code=500,
             content={"error": f"Failed to get discipline rankings: {str(e)}"}
         )
-
-# Modify the catch-all route to always serve index.html for frontend routes
-@app.get("/{catch_all:path}")
-async def serve_react_app(request: Request, catch_all: str):
-    path = request.url.path
-    print(f"[DEBUG] Catch-all route for path: {path}")
-    
-    # Add specific debug logs for rankings routes
-    if path.startswith("/api/rankings/"):
-        print(f"[DEBUG] Rankings API path detected: {path}")
-    elif path.startswith("/api/skater-db/"):
-        print(f"[DEBUG] Skater DB API path detected: {path}")
-        # Important: Immediately exit the catch-all for skater-db API paths
-        # They should be handled by their specific route handlers defined earlier
-        return JSONResponse(status_code=404, content={"detail": "API endpoint not found"})
-    
-    # Skip API routes - add more specific API endpoints
-    api_prefixes = ["/api/", "/ws/", "/auth/", "/config", "/auto_refresh/", "/load_excel", "/upload_background", "/switch_display_mode", "/google/", "/registration/"]
-    rankings_api_paths = ["/rankings/info", "/rankings/update", "/rankings/progress", "/rankings/download-zip"]
-    
-    # Check if this is an API route that should not be caught by the frontend catch-all
-    is_api_route = any(path.startswith(prefix) for prefix in api_prefixes) or path in rankings_api_paths
-    
-    if is_api_route:
-        print(f"[DEBUG] Skipping API route in catch-all: {path}")
-        return JSONResponse(status_code=404, content={"detail": "Not Found - API route not defined"})
-    
-    # List all potential frontend dirs to check
-    print(f"[DEBUG] FRONTEND_DIR set to: {FRONTEND_DIR}")
-    all_frontend_dirs = [
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "frontend", "dist"),
-        os.path.join(os.path.dirname(__file__), "frontend", "build")
-    ]
-    
-    # Add FRONTEND_DIR if it's set
-    if FRONTEND_DIR:
-        all_frontend_dirs.insert(0, FRONTEND_DIR)
-    
-    # Print out all dirs we'll check
-    for i, dir_path in enumerate(all_frontend_dirs):
-        exists = os.path.exists(dir_path)
-        index_exists = os.path.exists(os.path.join(dir_path, "index.html"))
-        print(f"[DEBUG] Frontend dir {i}: {dir_path} - Exists: {exists}, index.html exists: {index_exists}")
-    
-    # Check if frontend files exist in mounted directory
-    if FRONTEND_DIR and os.path.exists(os.path.join(FRONTEND_DIR, "index.html")):
-        print(f"[DEBUG] Serving index.html from mounted FRONTEND_DIR: {FRONTEND_DIR}")
-        return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
-    
-    # Check all potential frontend directories
-    for frontend_dir in all_frontend_dirs:
-        index_path = os.path.join(frontend_dir, "index.html")
-        if os.path.exists(index_path):
-            print(f"[DEBUG] Found and serving index.html from: {frontend_dir}")
-            return FileResponse(index_path)
-    
-    # If frontend not found, return a helpful error
-    print("[DEBUG] Could not find index.html in any potential frontend directory")
-    return JSONResponse(
-        status_code=404,
-        content={
-            "detail": "Frontend not found",
-            "message": "React app build files not found. Please run the build_frontend script.",
-            "checked_directories": all_frontend_dirs
-        }
-    )
-
-# Add a test route before any other routes
-@app.get("/test")
-async def test_static_file():
-    """Test endpoint to check if static file serving is working."""
-    test_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_page.html")
-    if os.path.exists(test_file):
-        return FileResponse(test_file)
-    return {"error": "Test file not found", "path": test_file}
-
-# Add another test route for React app serving
-@app.get("/debug-frontend")
-async def debug_frontend_serving():
-    """Debug endpoint to check React app serving."""
-    results = {
-        "frontend_dir": FRONTEND_DIR,
-        "frontend_dir_found": FRONTEND_DIR is not None,
-        "index_exists": False,
-        "static_dir_exists": False,
-        "static_dir_path": None,
-        "index_content_sample": None
-    }
-    
-    # Check if FRONTEND_DIR exists and has index.html
-    if FRONTEND_DIR:
-        index_path = os.path.join(FRONTEND_DIR, "index.html")
-        static_dir = os.path.join(FRONTEND_DIR, "static")
-        
-        results["index_exists"] = os.path.exists(index_path)
-        results["static_dir_exists"] = os.path.exists(static_dir)
-        results["static_dir_path"] = static_dir if os.path.exists(static_dir) else None
-        
-        # Get a sample of index.html content if it exists
-        if results["index_exists"]:
-            try:
-                with open(index_path, 'r') as f:
-                    content = f.read(500)  # Read first 500 chars
-                    results["index_content_sample"] = content + "..." if len(content) >= 500 else content
-            except Exception as e:
-                results["index_content_sample"] = f"Error reading file: {str(e)}"
-    
-    # Check potential frontend directories if FRONTEND_DIR is not set
-    potential_dirs = [
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-        os.path.join(os.path.dirname(__file__), "frontend", "build"),
-        os.path.join(os.path.dirname(__file__), "frontend", "dist")
-    ]
-    
-    results["checked_potential_dirs"] = []
-    
-    for dir_path in potential_dirs:
-        dir_info = {
-            "path": dir_path,
-            "exists": os.path.exists(dir_path),
-            "index_exists": os.path.exists(os.path.join(dir_path, "index.html")) if os.path.exists(dir_path) else False
-        }
-        results["checked_potential_dirs"].append(dir_info)
-    
-    return results
-
-# Add static files route for frontend assets
-@app.get("/static/{rest_of_path:path}")
-async def serve_static_files(request: Request, rest_of_path: str):
-    print(f"[DEBUG] Handling static file request: /static/{rest_of_path}")
-    
-    # Try to find the static file in potential frontend directories
-    static_path = None
-    
-    # First check FRONTEND_DIR if set
-    if FRONTEND_DIR:
-        potential_path = os.path.join(FRONTEND_DIR, "static", rest_of_path)
-        if os.path.exists(potential_path) and os.path.isfile(potential_path):
-            static_path = potential_path
-            print(f"[DEBUG] Found static file in FRONTEND_DIR: {static_path}")
-    
-    # If not found, check other potential directories
-    if not static_path:
-        for frontend_dir in [
-            os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"),
-            os.path.join(os.path.dirname(__file__), "..", "frontend", "build"),
-            os.path.join(os.path.dirname(__file__), "frontend", "dist"),
-            os.path.join(os.path.dirname(__file__), "frontend", "build")
-        ]:
-            potential_path = os.path.join(frontend_dir, "static", rest_of_path)
-            if os.path.exists(potential_path) and os.path.isfile(potential_path):
-                static_path = potential_path
-                print(f"[DEBUG] Found static file in alternative dir: {static_path}")
-                break
-    
-    # If found, return the file
-    if static_path:
-        return FileResponse(static_path)
-    
-    # Otherwise, return 404
-    print(f"[DEBUG] Static file not found: /static/{rest_of_path}")
-    return JSONResponse(
-        status_code=404,
-        content={"detail": f"Static file not found: /static/{rest_of_path}"}
-    )
 
 if __name__ == "__main__":
     print("Testing Microsoft Graph API authentication...")
