@@ -36,9 +36,10 @@ All HTTP and WebSocket endpoints are defined in [`backend/main.py`](backend/main
 
 ## Running the app
 
-Backend (from the `backend` folder):
+Backend (from the `backend` folder, with the virtual environment activated — see [Backend setup](#backend-setup)):
 
-```
+```powershell
+.\.venv\Scripts\Activate.ps1
 uvicorn --timeout-keep-alive 1 --timeout-graceful-shutdown 1 main:app
 ```
 
@@ -50,9 +51,28 @@ npm run start-no-prompt
 
 The frontend expects the backend at `http://localhost:8000` (HTTP + WebSocket).
 
+### Backend setup
+
+The backend needs Python 3.12 or newer (tested with 3.15). Install the dependencies into a virtual environment in `backend/.venv` (git ignores it). This needs no administrator rights and keeps the packages separate from the system Python.
+
+One-time setup (PowerShell, from the `backend` folder):
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
+
+If PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"), allow local scripts once for your user: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. You can also skip activation and call the venv's Python directly, e.g. `.\.venv\Scripts\python.exe -m uvicorn main:app`.
+
+On macOS / Linux use `python3 -m venv .venv` and `source .venv/bin/activate` instead.
+
+After pulling changes that modify `requirements.txt`, re-run `pip install -r requirements.txt` with the venv active.
+
 ### Prerequisites
 
-- Python dependencies: `pip install -r backend/requirements.txt`.
+- Python dependencies: see [Backend setup](#backend-setup).
 - Node dependencies: `npm install` in `frontend/`.
 - Google Sheets integration: see [`backend/README_GOOGLE_INTEGRATION.md`](backend/README_GOOGLE_INTEGRATION.md) (Google Cloud project, OAuth desktop client, `google_secrets.json`).
 - OneDrive integration: see [`backend/README_result_sheets.md`](backend/README_result_sheets.md) and [`backend/ONEDRIVE_INTEGRATION_SUMMARY.md`](backend/ONEDRIVE_INTEGRATION_SUMMARY.md) (Microsoft `secrets.json`, device-code auth via the operator page).
